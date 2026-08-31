@@ -10,12 +10,12 @@
 using System;
 using System.Reflection;
 
-[assembly: System.Reflection.AssemblyCompanyAttribute("csharp-program")]
-[assembly: System.Reflection.AssemblyConfigurationAttribute("release")]
+[assembly: System.Reflection.AssemblyCompanyAttribute("ImageShuffler")]
+[assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d3b04c3f5a5928d2f861e3521495110308e632c0")]
-[assembly: System.Reflection.AssemblyProductAttribute("csharp-program")]
-[assembly: System.Reflection.AssemblyTitleAttribute("csharp-program")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8046c8706bbe6e491fd96a21d0e2ca5854f17fe4")]
+[assembly: System.Reflection.AssemblyProductAttribute("ImageShuffler")]
+[assembly: System.Reflection.AssemblyTitleAttribute("ImageShuffler")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetPlatformAttribute("Windows7.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows7.0")]

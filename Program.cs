@@ -120,6 +120,7 @@ public class MainForm : Form
         };
 
         _clearPlaylistButton = new ToolStripButton("Clear playlist") { AutoSize = true };
+        var shuffleButton = new ToolStripButton("Shuffle") { AutoSize = true };
         _previousButton = new ToolStripButton("Previous (←)") { AutoSize = true };
         _nextButton = new ToolStripButton("Next (→)") { AutoSize = true };
         _slideshowButton = new ToolStripButton("Start slideshow (S)") { AutoSize = true };
@@ -240,6 +241,7 @@ public class MainForm : Form
         _chooseFolderMenuItem.Click += OnChooseFolderClicked;
         _addFilesMenuItem.Click += (_, _) => AddFilesToPlaylist();
         _clearPlaylistButton.Click += (_, _) => ClearPlaylist();
+        shuffleButton.Click += (_, _) => ShuffleCurrentSet();
         _previousButton.Click += (_, _) => GoToPrevious();
         _nextButton.Click += (_, _) => GoToNext();
         _slideshowButton.Click += (_, _) => ToggleSlideshow();
@@ -274,6 +276,9 @@ public class MainForm : Form
         _clearPlaylistButton.BackColor = Color.FromArgb(52, 57, 64);
         _clearPlaylistButton.ForeColor = Color.White;
         _clearPlaylistButton.Margin = new Padding(2, 2, 4, 2);
+        shuffleButton.BackColor = Color.FromArgb(52, 57, 64);
+        shuffleButton.ForeColor = Color.White;
+        shuffleButton.Margin = new Padding(2, 2, 4, 2);
         _previousButton.BackColor = Color.FromArgb(52, 57, 64);
         _previousButton.ForeColor = Color.White;
         _previousButton.Margin = new Padding(2, 2, 4, 2);
@@ -289,6 +294,7 @@ public class MainForm : Form
         _filterComboBox.Margin = new Padding(6, 2, 0, 2);
 
         _toolbar.Items.Add(_clearPlaylistButton);
+        _toolbar.Items.Add(shuffleButton);
         _toolbar.Items.Add(_previousButton);
         _toolbar.Items.Add(_nextButton);
         _toolbar.Items.Add(_slideshowButton);
@@ -299,6 +305,7 @@ public class MainForm : Form
         _pictureBox.MouseMove += OnPictureBoxMouseMove;
         _pictureBox.MouseUp += OnPictureBoxMouseUp;
         _pictureBox.MouseLeave += OnPictureBoxMouseLeave;
+        _pictureBox.ContextMenuStrip = new ContextMenuStrip();
 
         _viewerPanel.Controls.Add(_pictureBox);
         Controls.Add(_statusLabel);
@@ -608,34 +615,7 @@ public class MainForm : Form
                 thumbnailBox.Image = null;
             }
 
-            var removeButton = new Button
-            {
-                Text = "×",
-                Width = 18,
-                Height = 18,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(145, 145, 150),
-                Font = new Font("Segoe UI", 13F, FontStyle.Regular),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Cursor = Cursors.Hand,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(96, 2),
-                Visible = true,
-                Tag = path,
-                FlatAppearance =
-                {
-                    BorderSize = 0,
-                    BorderColor = Color.FromArgb(0, 0, 0, 0),
-                    MouseOverBackColor = Color.FromArgb(20, 255, 255, 255),
-                    MouseDownBackColor = Color.FromArgb(12, 255, 255, 255),
-                },
-            };
-
             thumbnailContainer.Controls.Add(thumbnailBox);
-            thumbnailContainer.Controls.Add(removeButton);
-            thumbnailContainer.Controls.SetChildIndex(removeButton, 0);
-            removeButton.BringToFront();
             thumbnailBox.SendToBack();
 
             thumbnailBox.Click += (_, _) =>
@@ -654,12 +634,19 @@ public class MainForm : Form
                 }
             };
 
-            removeButton.Click += (_, _) =>
+            thumbnailBox.MouseUp += (_, e) =>
             {
-                if (removeButton.Tag is string selectedPath)
+                if (e.Button != MouseButtons.Right)
                 {
-                    RemoveImageFromPlaylist(selectedPath);
+                    return;
                 }
+
+                if (thumbnailBox.Tag is not string selectedPath)
+                {
+                    return;
+                }
+
+                RemoveImageFromPlaylist(selectedPath);
             };
 
             _thumbnailStrip.Controls.Add(thumbnailContainer);
@@ -1019,6 +1006,13 @@ public class MainForm : Form
 
     private void OnPictureBoxMouseDown(object? sender, MouseEventArgs e)
     {
+        if (e.Button == MouseButtons.Right && _images.Count > 0 && _currentIndex >= 0)
+        {
+            var selectedPath = _images[_currentIndex];
+            RemoveImageFromPlaylist(selectedPath);
+            return;
+        }
+
         if (e.Button == MouseButtons.Left && CanPanImage())
         {
             _isPanning = true;

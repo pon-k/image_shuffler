@@ -6,15 +6,15 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v8.0": {
-      "csharp-program/1.0.0": {
+      "ImageShuffler/1.0.0": {
         "runtime": {
-          "csharp-program.dll": {}
+          "ImageShuffler.dll": {}
         }
       }
     }
   },
   "libraries": {
-    "csharp-program/1.0.0": {
+    "ImageShuffler/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
