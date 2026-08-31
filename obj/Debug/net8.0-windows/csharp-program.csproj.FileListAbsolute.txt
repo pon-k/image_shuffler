@@ -12,3 +12,4 @@ C:\Users\main\Documents\Code\image_shuffler\obj\Debug\net8.0-windows\refint\csha
 C:\Users\main\Documents\Code\image_shuffler\obj\Debug\net8.0-windows\csharp-program.pdb
 C:\Users\main\Documents\Code\image_shuffler\obj\Debug\net8.0-windows\csharp-program.genruntimeconfig.cache
 C:\Users\main\Documents\Code\image_shuffler\obj\Debug\net8.0-windows\ref\csharp-program.dll
+C:\Users\main\Documents\Code\image_shuffler\obj\Debug\net8.0-windows\csharp-program.sourcelink.json

@@ -22,18 +22,21 @@ public class MainForm : Form
 {
     private readonly PictureBox _pictureBox;
     private readonly Label _statusLabel;
-    private readonly Button _chooseFolderButton;
-    private readonly Button _addFilesButton;
-    private readonly Button _clearPlaylistButton;
-    private readonly Button _shuffleButton;
-    private readonly Button _previousButton;
-    private readonly Button _nextButton;
-    private readonly Button _slideshowButton;
-    private readonly Button _fullscreenButton;
-    private readonly ComboBox _slideshowIntervalComboBox;
-    private readonly ComboBox _gifLoopCountComboBox;
-    private readonly ComboBox _filterComboBox;
-    private readonly FlowLayoutPanel _toolbar;
+    private readonly MenuStrip _mainMenuStrip;
+    private readonly ToolStripMenuItem _fileMenu;
+    private readonly ToolStripMenuItem _chooseFolderMenuItem;
+    private readonly ToolStripMenuItem _addFilesMenuItem;
+    private readonly ToolStripMenuItem _editMenu;
+    private readonly ToolStripMenuItem _viewMenu;
+    private readonly ToolStripMenuItem _fullscreenMenuItem;
+    private readonly ToolStripButton _clearPlaylistButton;
+    private readonly ToolStripButton _previousButton;
+    private readonly ToolStripButton _nextButton;
+    private readonly ToolStripButton _slideshowButton;
+    private readonly ToolStripComboBox _slideshowIntervalComboBox;
+    private readonly ToolStripComboBox _gifLoopCountComboBox;
+    private readonly ToolStripComboBox _filterComboBox;
+    private readonly ToolStrip _toolbar;
     private readonly FlowLayoutPanel _thumbnailStrip;
     private readonly Panel _viewerPanel;
     private readonly System.Windows.Forms.Timer _slideTimer;
@@ -41,6 +44,7 @@ public class MainForm : Form
     private bool _isPanning;
     private Point _lastPanPoint;
     private const int PanMoveThreshold = 2;
+    private const int FullscreenMenuStripHeight = 30;
 
     private readonly List<string> _images = new();
     private readonly HashSet<string> _allSupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -58,7 +62,10 @@ public class MainForm : Form
     private int _currentIndex = -1;
     private string _currentFolder = string.Empty;
     private bool _fullscreenMode;
+    private Rectangle _normalWindowBounds;
     private double _zoomFactor = 1.0;
+    private double _lastFitZoomFactor = 1.0;
+    private bool _hasInitializedZoom = false;
     private int _slideshowIntervalMs = 3000;
     private int _gifLoopCount = 1;
 
@@ -72,6 +79,7 @@ public class MainForm : Form
         ForeColor = Color.White;
         KeyPreview = true;
         AllowDrop = true;
+        _normalWindowBounds = new Rectangle(Location, Size);
 
         _viewerPanel = new Panel
         {
@@ -111,48 +119,131 @@ public class MainForm : Form
             Padding = new Padding(0, 4, 0, 0),
         };
 
-        _chooseFolderButton = new Button { Text = "Choose folder", Width = 170 };
-        _addFilesButton = new Button { Text = "Add files", Width = 120 };
-        _clearPlaylistButton = new Button { Text = "Clear playlist", Width = 150 };
-        _shuffleButton = new Button { Text = "Shuffle (S)", Width = 140 };
-        _previousButton = new Button { Text = "Previous (←)", Width = 150 };
-        _nextButton = new Button { Text = "Next (→)", Width = 140 };
-        _slideshowButton = new Button { Text = "Start slideshow (S)", Width = 190 };
-        _fullscreenButton = new Button { Text = "Fullscreen (F11)", Width = 170 };
-        _slideshowIntervalComboBox = new ComboBox
+        _clearPlaylistButton = new ToolStripButton("Clear playlist") { AutoSize = true };
+        _previousButton = new ToolStripButton("Previous (←)") { AutoSize = true };
+        _nextButton = new ToolStripButton("Next (→)") { AutoSize = true };
+        _slideshowButton = new ToolStripButton("Start slideshow (S)") { AutoSize = true };
+        _slideshowIntervalComboBox = new ToolStripComboBox
         {
             Width = 130,
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Items = { "1s", "2s", "3s", "5s", "8s", "10s", "15s" },
-            SelectedIndex = 2,
+            AutoCompleteSource = AutoCompleteSource.None,
             Tag = "Delay",
         };
+        _slideshowIntervalComboBox.ComboBox.ForeColor = Color.White;
+        _slideshowIntervalComboBox.ComboBox.BackColor = Color.FromArgb(24, 25, 28);
+        _slideshowIntervalComboBox.Items.AddRange(new object[] { "1s", "2s", "3s", "5s", "8s", "10s", "15s" });
+        _slideshowIntervalComboBox.SelectedIndex = 2;
 
-        _gifLoopCountComboBox = new ComboBox
+        _gifLoopCountComboBox = new ToolStripComboBox
         {
             Width = 110,
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Items = { "1x", "2x", "3x", "5x", "10x" },
-            SelectedIndex = 0,
+            AutoCompleteSource = AutoCompleteSource.None,
             Tag = "GIF loops",
         };
+        _gifLoopCountComboBox.ComboBox.ForeColor = Color.White;
+        _gifLoopCountComboBox.ComboBox.BackColor = Color.FromArgb(24, 25, 28);
+        _gifLoopCountComboBox.Items.AddRange(new object[] { "1x", "2x", "3x", "5x", "10x" });
+        _gifLoopCountComboBox.SelectedIndex = 0;
 
-        _filterComboBox = new ComboBox
+        _filterComboBox = new ToolStripComboBox
         {
             Width = 140,
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Items = { "All", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp" },
-            SelectedIndex = 0,
+            AutoCompleteSource = AutoCompleteSource.None,
         };
+        _filterComboBox.ComboBox.ForeColor = Color.White;
+        _filterComboBox.ComboBox.BackColor = Color.FromArgb(24, 25, 28);
+        _filterComboBox.Items.AddRange(new object[] { "All", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp" });
+        _filterComboBox.SelectedIndex = 0;
 
-        _chooseFolderButton.Click += OnChooseFolderClicked;
-        _addFilesButton.Click += (_, _) => AddFilesToPlaylist();
+        _chooseFolderMenuItem = new ToolStripMenuItem("Add folder...");
+        _addFilesMenuItem = new ToolStripMenuItem("Add files...");
+        _fileMenu = new ToolStripMenuItem("File");
+        _fileMenu.DropDownItems.Add(_chooseFolderMenuItem);
+        _fileMenu.DropDownItems.Add(_addFilesMenuItem);
+
+        var intervalOptions = new[] { "1s", "2s", "3s", "5s", "8s", "10s", "15s" };
+        var gifLoopOptions = new[] { "1x", "2x", "3x", "5x", "10x" };
+
+        _editMenu = new ToolStripMenuItem("Edit");
+
+        var slideshowIntervalMenuItem = new ToolStripMenuItem("Set interval");
+        foreach (var option in intervalOptions)
+        {
+            var intervalItem = new ToolStripMenuItem(option)
+            {
+                CheckOnClick = true,
+            };
+            intervalItem.Checked = string.Equals(_slideshowIntervalComboBox.SelectedItem?.ToString(), option, StringComparison.OrdinalIgnoreCase);
+            intervalItem.Click += (_, _) =>
+            {
+                _slideshowIntervalComboBox.SelectedItem = option;
+                foreach (ToolStripItem child in slideshowIntervalMenuItem.DropDownItems)
+                {
+                    if (child is ToolStripMenuItem menuItem)
+                    {
+                        menuItem.Checked = string.Equals(menuItem.Text, option, StringComparison.OrdinalIgnoreCase);
+                    }
+                }
+                UpdateSlideshowInterval();
+            };
+            slideshowIntervalMenuItem.DropDownItems.Add(intervalItem);
+        }
+
+        var gifLoopMenuItem = new ToolStripMenuItem("Set GIF loop");
+        foreach (var option in gifLoopOptions)
+        {
+            var gifItem = new ToolStripMenuItem(option)
+            {
+                CheckOnClick = true,
+            };
+            gifItem.Checked = string.Equals(_gifLoopCountComboBox.SelectedItem?.ToString(), option, StringComparison.OrdinalIgnoreCase);
+            gifItem.Click += (_, _) =>
+            {
+                _gifLoopCountComboBox.SelectedItem = option;
+                foreach (ToolStripItem child in gifLoopMenuItem.DropDownItems)
+                {
+                    if (child is ToolStripMenuItem menuItem)
+                    {
+                        menuItem.Checked = string.Equals(menuItem.Text, option, StringComparison.OrdinalIgnoreCase);
+                    }
+                }
+                UpdateGifLoopCount();
+            };
+            gifLoopMenuItem.DropDownItems.Add(gifItem);
+        }
+
+        _editMenu.DropDownItems.Add(slideshowIntervalMenuItem);
+        _editMenu.DropDownItems.Add(gifLoopMenuItem);
+
+        _fullscreenMenuItem = new ToolStripMenuItem("Fullscreen (F11)");
+        _viewMenu = new ToolStripMenuItem("View");
+        _viewMenu.DropDownItems.Add(_fullscreenMenuItem);
+
+        _mainMenuStrip = new MenuStrip
+        {
+            Dock = DockStyle.Top,
+            BackColor = Color.FromArgb(35, 35, 39),
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            Renderer = new DarkToolStripRenderer(),
+            GripMargin = new Padding(0),
+            Padding = new Padding(8, 2, 8, 2),
+            Height = FullscreenMenuStripHeight,
+        };
+        _mainMenuStrip.Items.Add(_fileMenu);
+        _mainMenuStrip.Items.Add(_editMenu);
+        _mainMenuStrip.Items.Add(_viewMenu);
+
+        _chooseFolderMenuItem.Click += OnChooseFolderClicked;
+        _addFilesMenuItem.Click += (_, _) => AddFilesToPlaylist();
         _clearPlaylistButton.Click += (_, _) => ClearPlaylist();
-        _shuffleButton.Click += (_, _) => ShuffleCurrentSet();
         _previousButton.Click += (_, _) => GoToPrevious();
         _nextButton.Click += (_, _) => GoToNext();
         _slideshowButton.Click += (_, _) => ToggleSlideshow();
-        _fullscreenButton.Click += (_, _) => ToggleFullscreen();
+        _fullscreenMenuItem.Click += (_, _) => ToggleFullscreen();
         _slideshowIntervalComboBox.SelectedIndexChanged += (_, _) => UpdateSlideshowInterval();
         _gifLoopCountComboBox.SelectedIndexChanged += (_, _) => UpdateGifLoopCount();
         _filterComboBox.SelectedIndexChanged += (_, _) => ApplyCurrentFilter();
@@ -167,30 +258,42 @@ public class MainForm : Form
         _pictureBox.MouseWheel += OnMouseWheel;
         Resize += (_, _) => CenterPictureBox();
 
-        _toolbar = new FlowLayoutPanel
+        _toolbar = new ToolStrip
         {
-            Dock = DockStyle.Top,
+            Dock = DockStyle.Bottom,
             AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Height = 70,
-            Padding = new Padding(12),
+            GripStyle = ToolStripGripStyle.Hidden,
             BackColor = Color.FromArgb(35, 35, 39),
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = true,
-            AutoScroll = false,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 10F, FontStyle.Regular),
+            Renderer = new DarkToolStripRenderer(),
+            Stretch = true,
+            Padding = new Padding(8, 4, 8, 4),
         };
 
-        _toolbar.Controls.Add(_chooseFolderButton);
-        _toolbar.Controls.Add(_addFilesButton);
-        _toolbar.Controls.Add(_clearPlaylistButton);
-        _toolbar.Controls.Add(_shuffleButton);
-        _toolbar.Controls.Add(_previousButton);
-        _toolbar.Controls.Add(_nextButton);
-        _toolbar.Controls.Add(_slideshowButton);
-        _toolbar.Controls.Add(CreateLabeledControl("Delay", _slideshowIntervalComboBox));
-        _toolbar.Controls.Add(CreateLabeledControl("GIF loops", _gifLoopCountComboBox));
-        _toolbar.Controls.Add(_fullscreenButton);
-        _toolbar.Controls.Add(_filterComboBox);
+        _clearPlaylistButton.BackColor = Color.FromArgb(52, 57, 64);
+        _clearPlaylistButton.ForeColor = Color.White;
+        _clearPlaylistButton.Margin = new Padding(2, 2, 4, 2);
+        _previousButton.BackColor = Color.FromArgb(52, 57, 64);
+        _previousButton.ForeColor = Color.White;
+        _previousButton.Margin = new Padding(2, 2, 4, 2);
+        _nextButton.BackColor = Color.FromArgb(52, 57, 64);
+        _nextButton.ForeColor = Color.White;
+        _nextButton.Margin = new Padding(2, 2, 4, 2);
+        _slideshowButton.BackColor = Color.FromArgb(76, 95, 170);
+        _slideshowButton.ForeColor = Color.White;
+        _slideshowButton.Margin = new Padding(2, 2, 6, 2);
+
+        _filterComboBox.BackColor = Color.FromArgb(24, 25, 28);
+        _filterComboBox.ForeColor = Color.White;
+        _filterComboBox.Margin = new Padding(6, 2, 0, 2);
+
+        _toolbar.Items.Add(_clearPlaylistButton);
+        _toolbar.Items.Add(_previousButton);
+        _toolbar.Items.Add(_nextButton);
+        _toolbar.Items.Add(_slideshowButton);
+        _toolbar.Items.Add(new ToolStripSeparator());
+        _toolbar.Items.Add(_filterComboBox);
 
         _pictureBox.MouseDown += OnPictureBoxMouseDown;
         _pictureBox.MouseMove += OnPictureBoxMouseMove;
@@ -199,39 +302,14 @@ public class MainForm : Form
 
         _viewerPanel.Controls.Add(_pictureBox);
         Controls.Add(_statusLabel);
-        Controls.Add(_toolbar);
+        Controls.Add(_mainMenuStrip);
         Controls.Add(_viewerPanel);
         Controls.Add(_thumbnailStrip);
+        Controls.Add(_toolbar);
+        Shown += (_, _) => CenterPictureBox();
 
-        _statusLabel.Text = "Select a folder to load images.";
-    }
-
-    private Control CreateLabeledControl(string labelText, Control valueControl)
-    {
-        var container = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Margin = new Padding(0, 0, 4, 0),
-            BackColor = Color.Transparent,
-            Padding = new Padding(0, 0, 0, 0),
-        };
-
-        var label = new Label
-        {
-            Text = labelText,
-            AutoSize = true,
-            ForeColor = Color.FromArgb(220, 220, 225),
-            Margin = new Padding(0, 7, 4, 0),
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
-        };
-
-        valueControl.Margin = new Padding(0, 0, 0, 0);
-        container.Controls.Add(label);
-        container.Controls.Add(valueControl);
-        return container;
+        _statusLabel.Text = "Select File > Add or Drag and Drop Images.";
+        CenterPictureBox();
     }
 
     private void OnDragEnter(object? sender, DragEventArgs e)
@@ -450,6 +528,8 @@ public class MainForm : Form
         _thumbnailStrip.Controls.Clear();
         _currentIndex = -1;
         _zoomFactor = 1.0;
+        _lastFitZoomFactor = 1.0;
+        _hasInitializedZoom = false;
         _slideTimer.Stop();
         _slideshowButton.Text = "Start slideshow (S)";
         _statusLabel.Text = "Playlist cleared. Select a folder or add files.";
@@ -477,7 +557,7 @@ public class MainForm : Form
             {
                 Width = 120,
                 Height = 90,
-                SizeMode = PictureBoxSizeMode.Zoom,
+                SizeMode = PictureBoxSizeMode.Normal,
                 BorderStyle = BorderStyle.FixedSingle,
                 Margin = new Padding(4),
                 Cursor = Cursors.Hand,
@@ -487,8 +567,7 @@ public class MainForm : Form
             try
             {
                 using var sourceImage = Image.FromFile(path);
-                var thumbnail = sourceImage.GetThumbnailImage(120, 90, () => false, IntPtr.Zero);
-                thumbnailBox.Image = thumbnail;
+                thumbnailBox.Image = CreateThumbnailPreservingAspect(sourceImage, 120, 90);
             }
             catch
             {
@@ -517,6 +596,29 @@ public class MainForm : Form
 
         _thumbnailStrip.ResumeLayout();
         RefreshThumbnailSelection();
+    }
+
+    private static Image CreateThumbnailPreservingAspect(Image sourceImage, int targetWidth, int targetHeight)
+    {
+        var thumbnail = new Bitmap(targetWidth, targetHeight, PixelFormat.Format32bppArgb);
+
+        using (var graphics = Graphics.FromImage(thumbnail))
+        {
+            graphics.Clear(Color.FromArgb(35, 35, 39));
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+
+            var scale = Math.Min((double)targetWidth / sourceImage.Width, (double)targetHeight / sourceImage.Height);
+            var scaledWidth = (int)Math.Round(sourceImage.Width * scale);
+            var scaledHeight = (int)Math.Round(sourceImage.Height * scale);
+            var x = (targetWidth - scaledWidth) / 2;
+            var y = (targetHeight - scaledHeight) / 2;
+
+            graphics.DrawImage(sourceImage, x, y, scaledWidth, scaledHeight);
+        }
+
+        return thumbnail;
     }
 
     private void UpdateSlideshowInterval()
@@ -639,13 +741,18 @@ public class MainForm : Form
 
         if (_fullscreenMode)
         {
+            _normalWindowBounds = RestoreBounds;
             _toolbar.Visible = false;
             _thumbnailStrip.Visible = false;
             _statusLabel.Visible = false;
-            WindowState = FormWindowState.Maximized;
             FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Bounds = Screen.FromControl(this).Bounds;
+            Location = new Point(0, 0);
             TopMost = true;
-            _fullscreenButton.Text = "Exit fullscreen (F11)";
+            _mainMenuStrip.Visible = true;
+            _mainMenuStrip.Height = FullscreenMenuStripHeight;
+            _fullscreenMenuItem.Text = "Exit fullscreen (F11)";
         }
         else
         {
@@ -655,7 +762,10 @@ public class MainForm : Form
             WindowState = FormWindowState.Normal;
             FormBorderStyle = FormBorderStyle.Sizable;
             TopMost = false;
-            _fullscreenButton.Text = "Fullscreen (F11)";
+            Bounds = _normalWindowBounds;
+            _mainMenuStrip.Visible = true;
+            _mainMenuStrip.Height = FullscreenMenuStripHeight;
+            _fullscreenMenuItem.Text = "Fullscreen (F11)";
         }
 
         CenterPictureBox();
@@ -676,6 +786,8 @@ public class MainForm : Form
     private void ResetZoom()
     {
         _zoomFactor = 1.0;
+        _lastFitZoomFactor = 1.0;
+        _hasInitializedZoom = true;
         ApplyZoom();
     }
 
@@ -733,11 +845,6 @@ public class MainForm : Form
 
     private void CenterPictureBox()
     {
-        if (_pictureBox.Image == null)
-        {
-            return;
-        }
-
         var parentWidth = _viewerPanel.ClientSize.Width;
         var parentHeight = _viewerPanel.ClientSize.Height;
         var x = Math.Max(0, (parentWidth - _pictureBox.Width) / 2);
@@ -961,7 +1068,20 @@ public class MainForm : Form
         }
 
         _pictureBox.Image = image;
-        _zoomFactor = CalculateFitZoomFactor(image.Size);
+
+        var fitZoom = CalculateFitZoomFactor(image.Size);
+        if (!_hasInitializedZoom)
+        {
+            _zoomFactor = fitZoom;
+            _lastFitZoomFactor = fitZoom;
+            _hasInitializedZoom = true;
+        }
+        else
+        {
+            var relativeZoom = _lastFitZoomFactor > 0 ? _zoomFactor / _lastFitZoomFactor : 1.0;
+            _zoomFactor = Math.Clamp(fitZoom * relativeZoom, 0.25, 4.0);
+            _lastFitZoomFactor = fitZoom;
+        }
 
         if (ImageAnimator.CanAnimate(image))
         {
@@ -1051,5 +1171,60 @@ public class MainForm : Form
             .Where(path => allowedExtensions.Contains(Path.GetExtension(path)))
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private sealed class ModernColorTable : ProfessionalColorTable
+    {
+        public override Color MenuStripGradientBegin => Color.FromArgb(38, 40, 44);
+        public override Color MenuStripGradientEnd => Color.FromArgb(28, 30, 33);
+        public override Color ToolStripGradientBegin => Color.FromArgb(42, 45, 50);
+        public override Color ToolStripGradientEnd => Color.FromArgb(32, 35, 39);
+        public override Color ToolStripBorder => Color.FromArgb(64, 68, 74);
+        public override Color MenuBorder => Color.FromArgb(70, 76, 82);
+        public override Color ToolStripDropDownBackground => Color.FromArgb(31, 33, 37);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(33, 35, 39);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(33, 35, 39);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(33, 35, 39);
+        public override Color MenuItemSelected => Color.FromArgb(79, 92, 142);
+        public override Color MenuItemBorder => Color.FromArgb(102, 117, 170);
+        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(79, 92, 142);
+        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(67, 79, 127);
+        public override Color MenuItemPressedGradientBegin => Color.FromArgb(64, 75, 118);
+        public override Color MenuItemPressedGradientEnd => Color.FromArgb(55, 65, 101);
+        public override Color ToolStripContentPanelGradientBegin => Color.FromArgb(30, 32, 36);
+        public override Color ToolStripContentPanelGradientEnd => Color.FromArgb(25, 27, 31);
+        public override Color SeparatorDark => Color.FromArgb(73, 77, 84);
+        public override Color SeparatorLight => Color.FromArgb(48, 51, 57);
+        public override Color ButtonSelectedGradientBegin => Color.FromArgb(91, 106, 169);
+        public override Color ButtonSelectedGradientMiddle => Color.FromArgb(75, 92, 154);
+        public override Color ButtonSelectedGradientEnd => Color.FromArgb(66, 81, 137);
+        public override Color ButtonSelectedBorder => Color.FromArgb(122, 138, 197);
+        public override Color ButtonPressedGradientBegin => Color.FromArgb(61, 75, 126);
+        public override Color ButtonPressedGradientMiddle => Color.FromArgb(53, 65, 109);
+        public override Color ButtonPressedGradientEnd => Color.FromArgb(46, 57, 94);
+        public override Color ButtonPressedBorder => Color.FromArgb(93, 110, 171);
+    }
+
+    private sealed class DarkToolStripRenderer : ToolStripProfessionalRenderer
+    {
+        public DarkToolStripRenderer() : base(new ModernColorTable())
+        {
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            if (e.Item is ToolStripMenuItem or ToolStripButton or ToolStripComboBox or ToolStripLabel)
+            {
+                e.TextColor = Color.White;
+            }
+
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = Color.White;
+            base.OnRenderArrow(e);
+        }
     }
 }
