@@ -20,7 +20,7 @@ internal static class Program
 
 public class MainForm : Form
 {
-    private readonly PictureBox _pictureBox;
+    private readonly BufferedPictureBox _pictureBox;
     private readonly Label _statusLabel;
     private readonly MenuStrip _mainMenuStrip;
     private readonly ToolStripMenuItem _fileMenu;
@@ -38,7 +38,7 @@ public class MainForm : Form
     private readonly ToolStripComboBox _filterComboBox;
     private readonly ToolStrip _toolbar;
     private readonly FlowLayoutPanel _thumbnailStrip;
-    private readonly Panel _viewerPanel;
+    private readonly BufferedPanel _viewerPanel;
     private readonly System.Windows.Forms.Timer _slideTimer;
 
     private bool _isPanning;
@@ -81,14 +81,14 @@ public class MainForm : Form
         AllowDrop = true;
         _normalWindowBounds = new Rectangle(Location, Size);
 
-        _viewerPanel = new Panel
+        _viewerPanel = new BufferedPanel
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(24, 24, 26),
             Padding = new Padding(10),
         };
 
-        _pictureBox = new PictureBox
+        _pictureBox = new BufferedPictureBox
         {
             SizeMode = PictureBoxSizeMode.Zoom,
             BorderStyle = BorderStyle.FixedSingle,
@@ -310,6 +310,30 @@ public class MainForm : Form
 
         _statusLabel.Text = "Select File > Add or Drag and Drop Images.";
         CenterPictureBox();
+    }
+
+    private sealed class BufferedPanel : Panel
+    {
+        public BufferedPanel()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw,
+                     true);
+        }
+    }
+
+    private sealed class BufferedPictureBox : PictureBox
+    {
+        public BufferedPictureBox()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw,
+                     true);
+        }
     }
 
     private void OnDragEnter(object? sender, DragEventArgs e)
@@ -553,15 +577,24 @@ public class MainForm : Form
 
         foreach (var path in _images)
         {
+            var thumbnailContainer = new Panel
+            {
+                Width = 120,
+                Height = 90,
+                Margin = new Padding(4),
+                BorderStyle = BorderStyle.None,
+                Tag = path,
+            };
+
             var thumbnailBox = new PictureBox
             {
                 Width = 120,
                 Height = 90,
                 SizeMode = PictureBoxSizeMode.Normal,
                 BorderStyle = BorderStyle.FixedSingle,
-                Margin = new Padding(4),
                 Cursor = Cursors.Hand,
                 Tag = path,
+                Dock = DockStyle.Fill,
             };
 
             try
@@ -574,6 +607,36 @@ public class MainForm : Form
                 thumbnailBox.BackColor = Color.FromArgb(50, 50, 54);
                 thumbnailBox.Image = null;
             }
+
+            var removeButton = new Button
+            {
+                Text = "×",
+                Width = 18,
+                Height = 18,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(145, 145, 150),
+                Font = new Font("Segoe UI", 13F, FontStyle.Regular),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(96, 2),
+                Visible = true,
+                Tag = path,
+                FlatAppearance =
+                {
+                    BorderSize = 0,
+                    BorderColor = Color.FromArgb(0, 0, 0, 0),
+                    MouseOverBackColor = Color.FromArgb(20, 255, 255, 255),
+                    MouseDownBackColor = Color.FromArgb(12, 255, 255, 255),
+                },
+            };
+
+            thumbnailContainer.Controls.Add(thumbnailBox);
+            thumbnailContainer.Controls.Add(removeButton);
+            thumbnailContainer.Controls.SetChildIndex(removeButton, 0);
+            removeButton.BringToFront();
+            thumbnailBox.SendToBack();
 
             thumbnailBox.Click += (_, _) =>
             {
@@ -591,11 +654,63 @@ public class MainForm : Form
                 }
             };
 
-            _thumbnailStrip.Controls.Add(thumbnailBox);
+            removeButton.Click += (_, _) =>
+            {
+                if (removeButton.Tag is string selectedPath)
+                {
+                    RemoveImageFromPlaylist(selectedPath);
+                }
+            };
+
+            _thumbnailStrip.Controls.Add(thumbnailContainer);
         }
 
         _thumbnailStrip.ResumeLayout();
         RefreshThumbnailSelection();
+    }
+
+    private void RemoveImageFromPlaylist(string path)
+    {
+        var index = _images.FindIndex(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return;
+        }
+
+        _images.RemoveAt(index);
+
+        if (_images.Count == 0)
+        {
+            if (_pictureBox.Image != null)
+            {
+                if (ImageAnimator.CanAnimate(_pictureBox.Image))
+                {
+                    ImageAnimator.StopAnimate(_pictureBox.Image, OnFrameChanged);
+                }
+
+                var currentImage = _pictureBox.Image;
+                _pictureBox.Image = null;
+                currentImage.Dispose();
+            }
+
+            _currentIndex = -1;
+            _zoomFactor = 1.0;
+            _lastFitZoomFactor = 1.0;
+            _hasInitializedZoom = false;
+            _slideTimer.Stop();
+            _slideshowButton.Text = "Start slideshow (S)";
+            _statusLabel.Text = "Playlist empty. Select a folder or add files.";
+            _thumbnailStrip.Controls.Clear();
+            return;
+        }
+
+        if (_currentIndex >= index)
+        {
+            _currentIndex = Math.Min(index, _images.Count - 1);
+        }
+
+        BuildThumbnailStrip();
+        ShowCurrentImage();
     }
 
     private static Image CreateThumbnailPreservingAspect(Image sourceImage, int targetWidth, int targetHeight)
@@ -908,15 +1023,21 @@ public class MainForm : Form
         {
             _isPanning = true;
             _lastPanPoint = e.Location;
+            _pictureBox.Capture = true;
             _pictureBox.Cursor = Cursors.SizeAll;
         }
     }
 
     private void OnPictureBoxMouseMove(object? sender, MouseEventArgs e)
     {
-        if (!_isPanning || e.Button != MouseButtons.Left)
+        if (!_isPanning)
         {
             return;
+        }
+
+        if (_pictureBox.Capture == false)
+        {
+            _pictureBox.Capture = true;
         }
 
         var deltaX = e.Location.X - _lastPanPoint.X;
@@ -946,20 +1067,29 @@ public class MainForm : Form
 
     private void OnPictureBoxMouseUp(object? sender, MouseEventArgs e)
     {
-        if (_isPanning)
-        {
-            _isPanning = false;
-            _pictureBox.Cursor = Cursors.Default;
-        }
+        EndPan();
     }
 
     private void OnPictureBoxMouseLeave(object? sender, EventArgs e)
     {
-        if (_isPanning)
+        if (_isPanning && _pictureBox.Capture)
         {
-            _isPanning = false;
-            _pictureBox.Cursor = Cursors.Default;
+            return;
         }
+
+        EndPan();
+    }
+
+    private void EndPan()
+    {
+        if (!_isPanning)
+        {
+            return;
+        }
+
+        _isPanning = false;
+        _pictureBox.Capture = false;
+        _pictureBox.Cursor = Cursors.Default;
     }
 
     private bool CanPanImage()

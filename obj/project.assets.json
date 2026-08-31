@@ -14,7 +14,7 @@
     "version": "1.0.0",
     "restore": {
       "projectUniqueName": "C:\\Users\\main\\Documents\\Code\\image_shuffler\\csharp-program.csproj",
-      "projectName": "csharp-program",
+      "projectName": "ImageShuffler",
       "projectPath": "C:\\Users\\main\\Documents\\Code\\image_shuffler\\csharp-program.csproj",
       "packagesPath": "C:\\Users\\main\\.nuget\\packages\\",
       "outputPath": "C:\\Users\\main\\Documents\\Code\\image_shuffler\\obj\\",
